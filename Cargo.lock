@@ -4736,6 +4736,10 @@ name = "sentinel-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "shops-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "sluggable-for-rust-laravel"
 version = "0.1.0"
 

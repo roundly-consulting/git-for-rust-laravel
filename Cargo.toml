@@ -42,7 +42,7 @@ url = "2"
 [dev-dependencies]
 laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite"] }
 testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 
 [lints.rust]
 unsafe_code = "forbid"

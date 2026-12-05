@@ -26,6 +26,8 @@ const SAFETY_MARGIN: i64 = 60;
 const LOCK_TTL: Duration = Duration::from_secs(60);
 const LOCK_WAIT: Duration = Duration::from_secs(15);
 const TOKEN_TIMEOUT: Duration = Duration::from_secs(30);
+/// The longest `expires_in` taken from an OAuth answer: ten years.
+const MAX_EXPIRES_IN: i64 = 10 * 365 * 24 * 3600;
 
 /// The short-lived JWT a GitHub App signs to authenticate as itself.
 pub struct GithubAppJwt<'a> {
@@ -267,19 +269,23 @@ impl TokenManager {
             }
             .into());
         };
+        // Clamped to ten years: a huge `expires_in` (`1e30`) would overflow the expiry.
         let expires_in = body.get("expires_in").and_then(numeric);
-        let expires = unix_now() + expires_in.unwrap_or(3600);
+        let expires = unix_now().saturating_add(expires_in.unwrap_or(3600).clamp(0, MAX_EXPIRES_IN));
         let refresh_token = body
             .get("refresh_token")
             .and_then(serde_json::Value::as_str)
             .filter(|rotated| !rotated.is_empty())
             .unwrap_or(presented)
             .to_owned();
-        self.store(key, token, expires, Some(&refresh_token)).await?;
-        if refresh_token != presented {
-            self.store(&oauth_cache_key(&refresh_token), token, expires, Some(&refresh_token))
-                .await?;
+        let mut stored = self.store(key, token, expires, Some(&refresh_token)).await;
+        if stored.is_ok() && refresh_token != presented {
+            stored = self
+                .store(&oauth_cache_key(&refresh_token), token, expires, Some(&refresh_token))
+                .await;
         }
+        // Announced even when the cache write failed: the provider has already rotated the
+        // refresh token, and the host must persist the new one.
         if Context::current().is_some() {
             OauthTokenRefreshed {
                 credentials: credentials.clone(),
@@ -291,6 +297,7 @@ impl TokenManager {
             .await
             .map_err(GitError::framework)?;
         }
+        stored?;
         Ok(token.to_owned())
     }
 
@@ -318,13 +325,16 @@ impl TokenManager {
     ) -> Result<(), GitError> {
         let entry = CachedToken {
             token: token.to_owned(),
-            expires_at: expires_at - SAFETY_MARGIN,
+            expires_at: expires_at.saturating_sub(SAFETY_MARGIN),
             refresh_token: refresh_token.map(str::to_owned),
         };
         if Context::current().is_none() {
             return Ok(());
         }
-        let ttl = (expires_at - SAFETY_MARGIN - unix_now()).max(1);
+        let ttl = expires_at
+            .saturating_sub(SAFETY_MARGIN)
+            .saturating_sub(unix_now())
+            .max(1);
         cache_store(&self.config)?
             .put(key, entry, Duration::from_secs(u64::try_from(ttl).unwrap_or(1)))
             .await

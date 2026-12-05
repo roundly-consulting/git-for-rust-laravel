@@ -9,8 +9,10 @@ use crate::error::GitError;
 use crate::webhooks::WebhookEvent;
 
 /// An OAuth token was refreshed. A rotated refresh token must be persisted by the host: the
-/// old one no longer works.
+/// old one no longer works. Its listeners run at once, as in the PHP twin, even inside a
+/// database transaction that later rolls back: the provider has rotated the token either way.
 #[derive(Debug, Clone, Event)]
+#[event(at_dispatch)]
 pub struct OauthTokenRefreshed {
     /// The credential that was refreshed.
     pub credentials: OauthToken,

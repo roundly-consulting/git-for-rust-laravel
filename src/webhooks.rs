@@ -441,11 +441,17 @@ pub async fn receive(Params(provider): Params<String>, request: Request) -> lara
 
 /// Mounts the receiver at `{GIT_WEBHOOKS_PATH}/{provider}` on `route`, for a host that wraps it
 /// in middleware of its own (with `GIT_WEBHOOKS_ENABLED=false`, so the provider doesn't mount
-/// it too).
-pub fn routes(route: &mut Router) {
-    let path = GitConfig::current()
-        .webhook_path()
-        .unwrap_or_else(|_| "git/webhooks".to_owned());
+/// it too). Routes are collected before any request, so the path comes from `config`, the
+/// section `with_routing` hands over:
+///
+/// ```ignore
+/// .with_routing(|routing, config| {
+///     let git = config.section::<GitConfig>().clone();
+///     routing.api(move |route| git_for_rust_laravel::webhooks::routes(route, &git));
+/// })
+/// ```
+pub fn routes(route: &mut Router, config: &GitConfig) {
+    let path = config.webhook_path().unwrap_or_else(|_| "git/webhooks".to_owned());
     route.post(&format!("/{path}/{{provider}}"), receive);
 }
 

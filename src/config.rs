@@ -41,7 +41,9 @@ pub struct GitConfig {
     #[env("GIT_LOGGING_ENABLED", default = false)]
     pub logging_enabled: bool,
 
-    /// The log target suffix; unset: `git` (`GIT_LOGGING_CHANNEL`).
+    /// The `channel` field of each request log line (target `git`); unset: `default`
+    /// (`GIT_LOGGING_CHANNEL`). Laravel Rust has one `tracing` pipeline, so a subscriber filters
+    /// on the field rather than PHP's named log channel.
     #[env("GIT_LOGGING_CHANNEL")]
     pub logging_channel: Option<String>,
 
@@ -146,7 +148,8 @@ pub struct ProviderSettings {
     pub app_private_key: Option<Secret>,
     /// The GitHub App slug, for install URLs (`GITHUB_APP_SLUG`).
     pub app_slug: Option<String>,
-    /// The permissions of scoped installation tokens (code only).
+    /// The permissions of scoped installation tokens (code only, as in the PHP twin's
+    /// `config/git.php`; see `InstallationTokenScope::for_repositories_in`).
     pub app_permissions: Vec<(String, String)>,
     /// The OAuth client id (`{P}_OAUTH_CLIENT_ID`).
     pub oauth_client_id: Option<String>,

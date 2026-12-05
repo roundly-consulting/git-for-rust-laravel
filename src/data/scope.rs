@@ -38,14 +38,24 @@ impl InstallationTokenScope {
         Ok(scope)
     }
 
-    /// A scope for these repositories with the permissions in
-    /// `git.providers.github.app.permissions` (`forRepositories`).
+    /// A scope for these repositories with the running application's GitHub App permissions
+    /// (`forRepositories`). Those are set in code only, as in the PHP twin (where they live in
+    /// `config/git.php`): `ProviderSettings::app_permissions`.
     pub fn for_repositories(
         repository_ids: impl IntoIterator<Item = impl Into<String>>,
         repositories: impl IntoIterator<Item = impl Into<String>>,
     ) -> Result<Self, GitError> {
-        let permissions = crate::GitConfig::current().github.app_permissions;
-        Self::new(repository_ids, repositories, permissions)
+        Self::for_repositories_in(&crate::GitConfig::current(), repository_ids, repositories)
+    }
+
+    /// [`for_repositories`](Self::for_repositories) with the permissions of `config`, such as the
+    /// one a `GitManager::with_config` override or `provider.settings()` holds.
+    pub fn for_repositories_in(
+        config: &crate::GitConfig,
+        repository_ids: impl IntoIterator<Item = impl Into<String>>,
+        repositories: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Result<Self, GitError> {
+        Self::new(repository_ids, repositories, config.github.app_permissions.clone())
     }
 
     /// Installation-wide, `metadata: read` only.

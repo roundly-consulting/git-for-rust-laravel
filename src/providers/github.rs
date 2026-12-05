@@ -161,9 +161,17 @@ impl Github {
             )
             .await?
             .json();
-        let content = opt_str(&blob, &["content"]).unwrap_or_default();
+        // A missing or unreadable body is an error, never `""`: a caller writing that back with
+        // the real sha would empty the file.
+        let unreadable =
+            || GitError::UnexpectedValue(format!("GitHub did not answer readable content for blob [{sha}]."));
+        let content = blob
+            .get("content")
+            .and_then(Value::as_str)
+            .ok_or_else(unreadable)?
+            .to_owned();
         let content = if opt_str(&blob, &["encoding"]).unwrap_or_else(|| "base64".to_owned()) == "base64" {
-            base64_decode_strict(&content).unwrap_or_default()
+            base64_decode_strict(&content).ok_or_else(unreadable)?
         } else {
             content.into_bytes()
         };
@@ -407,6 +415,10 @@ impl Provider for Github {
 
     fn is_authenticated(&self) -> bool {
         self.core.is_authenticated()
+    }
+
+    fn detached(&self) -> Option<Arc<dyn Provider>> {
+        Some(Arc::new(Self::new(Arc::clone(&self.core.config))))
     }
 
     fn settings(&self) -> Arc<GitConfig> {
@@ -868,6 +880,7 @@ impl Provider for Github {
     }
 
     async fn dispatch_workflow(&self, path: &str, data: NewWorkflowDispatch) -> Result<DispatchedWorkflow, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::DispatchWorkflow)?;
         self.core.guard_authenticated()?;
         let url = format!(
@@ -976,6 +989,7 @@ impl Provider for Github {
     }
 
     async fn create_repository(&self, data: NewRepository) -> Result<Repository, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateRepository)?;
         if data.template.is_some() {
             self.guard_supported(Feature::GenerateFromTemplate)?;
@@ -990,6 +1004,7 @@ impl Provider for Github {
     }
 
     async fn create_branch(&self, path: &str, data: NewBranch) -> Result<String, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateBranch)?;
         self.core.guard_authenticated()?;
         let sha = self.commit_sha(path, &data.from_ref, "base ref").await?;
@@ -1005,6 +1020,7 @@ impl Provider for Github {
     }
 
     async fn create_file(&self, path: &str, data: NewFile) -> Result<Commit, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateFile)?;
         self.core.guard_authenticated()?;
         let url = format!("{}/contents/{}", Self::repos(path)?, Self::file_segments(&data.path)?);
@@ -1020,6 +1036,7 @@ impl Provider for Github {
     }
 
     async fn update_file(&self, path: &str, data: UpdatedFile) -> Result<Commit, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::UpdateFile)?;
         self.core.guard_authenticated()?;
         let url = format!("{}/contents/{}", Self::repos(path)?, Self::file_segments(&data.path)?);
@@ -1040,6 +1057,7 @@ impl Provider for Github {
     }
 
     async fn create_pull_request(&self, path: &str, data: NewPullRequest) -> Result<PullRequest, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreatePullRequest)?;
         self.core.guard_authenticated()?;
         let answer = self
@@ -1093,6 +1111,7 @@ impl Provider for Github {
         number: i64,
         data: NewReview,
     ) -> Result<PullRequestReview, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::ReviewPullRequest)?;
         self.core.guard_authenticated()?;
         let mut payload = Map::new();
@@ -1182,6 +1201,7 @@ impl Provider for Github {
     }
 
     async fn comment(&self, path: &str, data: NewComment) -> Result<Comment, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateComment)?;
         self.core.guard_authenticated()?;
         let answer = self
@@ -1211,6 +1231,7 @@ impl Provider for Github {
     }
 
     async fn create_release(&self, path: &str, data: NewRelease) -> Result<Release, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateRelease)?;
         self.core.guard_authenticated()?;
         let answer = self
@@ -1231,6 +1252,7 @@ impl Provider for Github {
     }
 
     async fn create_tag(&self, path: &str, data: NewTag) -> Result<Tag, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateTag)?;
         self.core.guard_authenticated()?;
         let sha = self.commit_sha(path, &data.r#ref, "tag ref").await?;
@@ -1253,6 +1275,7 @@ impl Provider for Github {
     }
 
     async fn create_webhook(&self, path: &str, data: NewWebhook) -> Result<Webhook, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateWebhook)?;
         self.core.guard_authenticated()?;
         let mut config = Map::new();

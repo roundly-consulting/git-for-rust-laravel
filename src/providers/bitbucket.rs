@@ -155,6 +155,10 @@ impl Provider for Bitbucket {
         self.core.is_authenticated()
     }
 
+    fn detached(&self) -> Option<Arc<dyn Provider>> {
+        Some(Arc::new(Self::new(Arc::clone(&self.core.config))))
+    }
+
     fn settings(&self) -> Arc<GitConfig> {
         Arc::clone(&self.core.config)
     }
@@ -320,6 +324,7 @@ impl Provider for Bitbucket {
     }
 
     async fn create_repository(&self, data: NewRepository) -> Result<Repository, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateRepository)?;
         if data.template.is_some() {
             self.guard_supported(Feature::GenerateFromTemplate)?;
@@ -342,6 +347,7 @@ impl Provider for Bitbucket {
     }
 
     async fn create_pull_request(&self, path: &str, data: NewPullRequest) -> Result<PullRequest, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreatePullRequest)?;
         self.core.guard_authenticated()?;
         let answer = self
@@ -361,6 +367,7 @@ impl Provider for Bitbucket {
     }
 
     async fn comment(&self, path: &str, data: NewComment) -> Result<Comment, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateComment)?;
         self.validate_comment(&data)?;
         self.core.guard_authenticated()?;
@@ -388,6 +395,7 @@ impl Provider for Bitbucket {
     }
 
     async fn create_webhook(&self, path: &str, data: NewWebhook) -> Result<Webhook, GitError> {
+        data.validate()?;
         self.guard_supported(Feature::CreateWebhook)?;
         self.core.guard_authenticated()?;
         let mut body = Map::new();

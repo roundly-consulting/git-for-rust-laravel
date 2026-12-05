@@ -648,6 +648,10 @@ impl Provider for ProviderFake {
         self.credentials().is_some()
     }
 
+    fn detached(&self) -> Option<Arc<dyn Provider>> {
+        Some(Arc::new(self.fresh()))
+    }
+
     fn listed_webhook_events(&self, events: &[String]) -> Vec<String> {
         self.driver.listed_webhook_events(events)
     }
@@ -995,6 +999,7 @@ impl Provider for ProviderFake {
     }
 
     async fn dispatch_workflow(&self, path: &str, data: NewWorkflowDispatch) -> Result<DispatchedWorkflow, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::DispatchWorkflow)?;
         self.guard_authenticated()?;
         let dispatched_at = now();
@@ -1175,6 +1180,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_repository(&self, data: NewRepository) -> Result<Repository, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateRepository)?;
         if data.template.is_some() {
             self.ensure_supported(Feature::GenerateFromTemplate)?;
@@ -1218,6 +1224,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_branch(&self, path: &str, data: NewBranch) -> Result<String, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateBranch)?;
         self.guard_authenticated()?;
         let name = data.name.clone();
@@ -1226,6 +1233,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_file(&self, path: &str, data: NewFile) -> Result<Commit, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateFile)?;
         self.guard_authenticated()?;
         let message = data.message.clone();
@@ -1234,6 +1242,7 @@ impl Provider for ProviderFake {
     }
 
     async fn update_file(&self, path: &str, data: UpdatedFile) -> Result<Commit, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::UpdateFile)?;
         self.guard_authenticated()?;
         let message = data.message.clone();
@@ -1242,6 +1251,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_pull_request(&self, path: &str, data: NewPullRequest) -> Result<PullRequest, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreatePullRequest)?;
         self.guard_authenticated()?;
         self.record(
@@ -1294,6 +1304,7 @@ impl Provider for ProviderFake {
         number: i64,
         data: NewReview,
     ) -> Result<PullRequestReview, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::ReviewPullRequest)?;
         self.guard_authenticated()?;
         self.record(
@@ -1366,6 +1377,7 @@ impl Provider for ProviderFake {
     }
 
     async fn comment(&self, path: &str, data: NewComment) -> Result<Comment, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateComment)?;
         self.validate_comment(&data)?;
         self.guard_authenticated()?;
@@ -1380,6 +1392,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_release(&self, path: &str, data: NewRelease) -> Result<Release, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateRelease)?;
         self.guard_authenticated()?;
         self.record("createRelease", vec![path.into(), Argument::NewRelease(data.clone())]);
@@ -1398,6 +1411,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_tag(&self, path: &str, data: NewTag) -> Result<Tag, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateTag)?;
         self.guard_authenticated()?;
         self.record("createTag", vec![path.into(), Argument::NewTag(data.clone())]);
@@ -1411,6 +1425,7 @@ impl Provider for ProviderFake {
     }
 
     async fn create_webhook(&self, path: &str, data: NewWebhook) -> Result<Webhook, GitError> {
+        data.validate()?;
         self.ensure_supported(Feature::CreateWebhook)?;
         self.validate_new_webhook(&data)?;
         self.guard_authenticated()?;

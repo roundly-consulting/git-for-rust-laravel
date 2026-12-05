@@ -116,6 +116,13 @@ pub trait Provider: Debug + Send + Sync + 'static {
     /// Whether a credential is set.
     fn is_authenticated(&self) -> bool;
 
+    /// A new, unauthenticated provider on the same settings, so that authenticating it leaves
+    /// this one (and every clone sharing it) alone. `None`: the provider can't make one, and
+    /// [`GitProvider::authenticated`] authenticates this one.
+    fn detached(&self) -> Option<Arc<dyn Provider>> {
+        None
+    }
+
     /// The rate limit the last answer reported.
     fn rate_limit(&self) -> Option<RateLimitStatus> {
         None
@@ -573,14 +580,17 @@ impl GitProvider {
         Batch::new(self.inner())
     }
 
-    /// Authenticates later calls and returns the provider.
+    /// A provider on the same settings that authenticates its calls with `credentials`. The
+    /// provider it was called on, and its other clones, keep their own credentials, so one
+    /// provider held in shared state never carries a user's token to another.
     ///
     /// # Errors
     ///
     /// When the host doesn't take that credential kind.
     pub fn authenticated(self, credentials: Credentials) -> Result<Self, GitError> {
-        self.inner.authenticate(credentials)?;
-        Ok(self)
+        let inner = self.inner.detached().unwrap_or(self.inner);
+        inner.authenticate(credentials)?;
+        Ok(Self { inner })
     }
 }
 

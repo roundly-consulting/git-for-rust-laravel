@@ -1,7 +1,24 @@
 # Changelog
 
-All notable changes to `package-template-for-rust-laravel` are documented in this file. The format follows
+All notable changes to `git-for-rust-laravel` are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- The Laravel Rust twin of `git-for-laravel` 2.0: one API for GitHub, GitLab and Bitbucket
+  (repositories, branches, commits, pull requests and reviews, issues, tags, releases, files,
+  compare, contributors, languages, activity, search, GitHub Actions workflows, webhooks).
+- Writes through typed input structs, lazy page streams, commit and workflow-run queries, batches.
+- Token, password, GitHub App (JWT + installation tokens, scoped), and OAuth credentials with
+  refresh and the `OauthTokenRefreshed` event.
+- Conditional requests (`ETag`), client-side rate limits, bounded answers and request timeouts.
+- The webhook receiver (`POST {GIT_WEBHOOKS_PATH}/{provider}`), constant-time signature checks,
+  typed payload mapping and the `WebhookReceived`, `PushReceived` and `PullRequestEventReceived`
+  events; registration helpers per repository.
+- `git:repos`, `git:commits`, `git:webhook` and `git:rate-limit` commands.
+- `GitFake` with seeded providers and `assert_*` methods.
+- Byte-identical wire format with the PHP twin, pinned by its contract goldens.
+

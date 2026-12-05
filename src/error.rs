@@ -144,7 +144,8 @@ fn summary(body: &str) -> String {
     if body.is_empty() {
         return String::new();
     }
-    let short: String = body.chars().take(200).collect();
+    // Laravel's `RequestException::$truncateAt`.
+    let short: String = body.chars().take(120).collect();
     let ellipsis = if short.len() < body.len() {
         " (truncated...)"
     } else {

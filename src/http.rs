@@ -726,8 +726,14 @@ fn is_empty_payload(payload: &Value) -> bool {
 }
 
 /// Sends `pending` and reads the whole answer within `timeout` (0: none), at most
-/// [`MAX_BODY_BYTES`].
+/// [`MAX_BODY_BYTES`]. The timeout also replaces the HTTP client's own (30 s by default), so a
+/// `{P}_TIMEOUT` above it, or 0, holds. Outside an application it is
+/// [`GitError::NoApplication`], never a panic.
 pub(crate) async fn read(pending: client::PendingRequest, timeout: Duration) -> Result<Answer, GitError> {
+    if Context::current().is_none() {
+        return Err(GitError::NoApplication);
+    }
+    let pending = pending.timeout(timeout);
     let work = async move {
         let streamed = pending.stream().await.map_err(|error| connection(&error))?;
         let status = streamed.status().as_u16();

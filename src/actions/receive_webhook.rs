@@ -36,12 +36,20 @@ impl ReceiveWebhook {
     }
 
     /// Handles a delivery for the provider key `provider`.
+    ///
+    /// # Errors
+    ///
+    /// [`GitError::NoApplication`] outside a running application, or a listener's error.
     pub async fn execute(&self, provider: &str, headers: &HeaderMap, body: &[u8]) -> Result<WebhookOutcome, GitError> {
         let Some(name) = ProviderName::from_key(provider) else {
             return Ok(WebhookOutcome::UnknownProvider);
         };
         if !self.verify.execute(name, headers, body) {
             return Ok(WebhookOutcome::InvalidSignature);
+        }
+        // Dispatching needs the application; outside one it is an error, never a panic.
+        if laravel::context::Context::current().is_none() {
+            return Err(GitError::NoApplication);
         }
         let event = WebhookEvent {
             provider: name,

@@ -338,6 +338,14 @@ fn errors_carry_status_retry_and_a_short_body() {
     let message = request.to_string();
     assert!(message.starts_with("HTTP request returned status code 500:\n"));
     assert!(message.ends_with(" (truncated...)\n"));
+    // Laravel's `RequestException::$truncateAt`: the first 120 characters.
+    assert_eq!(
+        message,
+        format!(
+            "HTTP request returned status code 500:\n{} (truncated...)\n",
+            "x".repeat(120)
+        )
+    );
     assert_eq!(
         GitError::Request {
             status: 404,

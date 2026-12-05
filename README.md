@@ -31,7 +31,12 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
 cargo add git-for-rust-laravel
+cargo add http-client-rate-limits-for-rust-laravel
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for standalone builds, tests and docs.rs
+only: the host's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
+`database-mysql`) completes the build.
 
 Register `GitServiceProvider` with `HttpClientRateLimitsServiceProvider` (requests are paced by
 default), and set `GITHUB_TOKEN` (or `GITLAB_TOKEN`, `BITBUCKET_TOKEN`):

@@ -9,7 +9,7 @@ use crate::data::{
 use crate::enums::{ActivityType, DiffSide, ProviderName, ResourceState, WorkflowConclusion, WorkflowStatus};
 use crate::error::GitError;
 use crate::providers::json::{
-    at, boolean, filled, id, int, numeric, object, opt_bool, opt_str, opt_time, req_str, time,
+    at, boolean, filled, id, int, numeric, object, opt_bool, opt_str, opt_time, req_str, time, unix_time,
 };
 use crate::support::{now, parse_time};
 
@@ -17,9 +17,16 @@ const PROVIDER: ProviderName = ProviderName::Github;
 
 pub(crate) fn repository(raw: &Value) -> Result<Repository, GitError> {
     let created_at = time(raw, &["created_at"])?;
-    let last_activity_at = match filled(raw, &["pushed_at"]).filter(|pushed| pushed != "0") {
-        Some(pushed) => parse_time(&pushed).ok_or_else(|| GitError::unexpected("[pushed_at] is not a date"))?,
-        None => created_at.clone(),
+    let last_activity_at = match at(raw, &["pushed_at"]) {
+        Some(number) if number.is_number() => match unix_time(number) {
+            Some(pushed) if number.as_f64() != Some(0.0) => pushed,
+            Some(_) => created_at.clone(),
+            None => return Err(GitError::unexpected("[pushed_at] is not a date")),
+        },
+        _ => match filled(raw, &["pushed_at"]).filter(|pushed| pushed != "0") {
+            Some(pushed) => parse_time(&pushed).ok_or_else(|| GitError::unexpected("[pushed_at] is not a date"))?,
+            None => created_at.clone(),
+        },
     };
     Ok(Repository {
         provider: PROVIDER,

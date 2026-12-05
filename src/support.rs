@@ -116,11 +116,14 @@ pub(crate) fn parse_time(value: &str) -> Option<ZonedDateTime> {
             sign * (hours * 3600 + minutes * 60)
         }
     };
-    let date = laravel::time::civil::date(
+    // `Date::new`, not `civil::date`: an impossible date (`2023-02-29`, `0000-00-00`) is no date,
+    // never a panic.
+    let date = laravel::time::civil::Date::new(
         i16::try_from(number(1)?).ok()?,
         i8::try_from(number(2)?).ok()?,
         i8::try_from(number(3)?).ok()?,
-    );
+    )
+    .ok()?;
     let time = laravel::time::civil::Time::new(
         i8::try_from(number(4)?).ok()?,
         i8::try_from(number(5)?).ok()?,
@@ -397,6 +400,14 @@ mod tests {
         let parsed = parse_time("2024-01-01 10:00:00 UTC").map(|time| iso8601(&time));
         assert_eq!(parsed.as_deref(), Some("2024-01-01T10:00:00+00:00"));
         assert!(parse_time("yesterday-ish").is_none());
+    }
+
+    #[test]
+    fn impossible_dates_are_not_dates() {
+        assert!(parse_time("2023-02-29T00:00:00Z").is_none());
+        assert!(parse_time("2024-13-01T00:00:00Z").is_none());
+        assert!(parse_time("0000-00-00 00:00:00").is_none());
+        assert!(parse_time("2024-02-29T00:00:00Z").is_some());
     }
 
     /// `support.json`'s guard verdicts, URL encodings and webhook ids (the guards are

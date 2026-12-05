@@ -95,20 +95,40 @@ pub(crate) fn opt_bool(value: &Value, path: &[&str]) -> Option<bool> {
     at(value, path).and_then(Value::as_bool)
 }
 
-/// `Carbon::parse($raw[...])`: required.
+/// `Carbon::parse($raw[...])`: required. A JSON number is a Unix timestamp, as Carbon reads an
+/// integer (GitHub's push payloads send `repository.created_at` and `pushed_at` that way).
 pub(crate) fn time(value: &Value, path: &[&str]) -> Result<ZonedDateTime, GitError> {
+    if let Some(number) = at(value, path).filter(|found| found.is_number()) {
+        return unix_time(number).ok_or_else(|| not_a_date(path, &number.to_string()));
+    }
     let text = req_str(value, path)?;
-    parse_time(&text).ok_or_else(|| GitError::unexpected(format!("[{}] is not a date: {text}", path.join("."))))
+    parse_time(&text).ok_or_else(|| not_a_date(path, &text))
 }
 
-/// A non-empty date string at `path`, parsed; `None` when missing or empty.
+/// A non-empty date (string, or a Unix timestamp number) at `path`, parsed; `None` when missing
+/// or empty.
 pub(crate) fn opt_time(value: &Value, path: &[&str]) -> Result<Option<ZonedDateTime>, GitError> {
+    if let Some(number) = at(value, path).filter(|found| found.is_number()) {
+        return unix_time(number)
+            .map(Some)
+            .ok_or_else(|| not_a_date(path, &number.to_string()));
+    }
     match filled(value, path) {
         None => Ok(None),
-        Some(text) => parse_time(&text)
-            .map(Some)
-            .ok_or_else(|| GitError::unexpected(format!("[{}] is not a date: {text}", path.join(".")))),
+        Some(text) => parse_time(&text).map(Some).ok_or_else(|| not_a_date(path, &text)),
     }
+}
+
+/// A JSON number as Carbon reads an integer timestamp: UTC seconds since the epoch.
+pub(crate) fn unix_time(value: &Value) -> Option<ZonedDateTime> {
+    let seconds = value.as_i64().or_else(|| value.as_f64().map(truncate))?;
+    laravel::time::Timestamp::from_second(seconds)
+        .ok()
+        .map(|timestamp| timestamp.to_zoned_datetime(laravel::time::tz::TimeZone::UTC))
+}
+
+fn not_a_date(path: &[&str], text: &str) -> GitError {
+    GitError::unexpected(format!("[{}] is not a date: {text}", path.join(".")))
 }
 
 /// The value as an object (`[]` otherwise), for `is_array($raw[...]) ? … : []`.

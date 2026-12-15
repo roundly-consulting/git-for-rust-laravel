@@ -87,7 +87,10 @@ fn settings_outside_an_app_are_the_defaults() {
     assert_eq!(config.gitlab.rate_limit.get(), 10);
     assert_eq!(config.bitbucket.rate_limit.get(), 1000);
     assert_eq!(
-        config.gitlab.oauth_token_url.as_deref(),
+        config
+            .gitlab
+            .resolved_oauth_token_url(git_for_rust_laravel::enums::ProviderName::Gitlab)
+            .as_deref(),
         Some("https://gitlab.com/oauth/token")
     );
 }

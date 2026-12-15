@@ -215,18 +215,7 @@ impl Core {
 
     /// The web URL: the API URL without `api.` and `/api/v3`.
     pub fn web_url(&self) -> String {
-        let api = self.api_url();
-        let Ok(parsed) = url::Url::parse(&api) else {
-            return api;
-        };
-        let Some(host) = parsed.host_str() else {
-            return api;
-        };
-        let host = host.strip_prefix("api.").unwrap_or(host);
-        let path = parsed.path().trim_end_matches('/');
-        let path = path.strip_suffix("/api/v3").unwrap_or(path);
-        let port = parsed.port().map_or_default(|port| format!(":{port}"));
-        format!("{}://{host}{port}{path}", parsed.scheme())
+        web_url_of(&self.api_url())
     }
 
     /// Whether the API is a GitHub Enterprise Server (`…/api/v3`).
@@ -846,6 +835,22 @@ pub(crate) fn php_int(value: &str) -> i64 {
         .get(..end)
         .and_then(|digits| digits.parse::<i64>().ok())
         .map_or(0, |number| sign * number)
+}
+
+/// The forge's web host of an API URL (`BaseProvider::webUrl`): only a leading `api.` label and a
+/// trailing `/api/v3` path are dropped.
+pub(crate) fn web_url_of(api: &str) -> String {
+    let Ok(parsed) = url::Url::parse(api) else {
+        return api.to_owned();
+    };
+    let Some(host) = parsed.host_str() else {
+        return api.to_owned();
+    };
+    let host = host.strip_prefix("api.").unwrap_or(host);
+    let path = parsed.path().trim_end_matches('/');
+    let path = path.strip_suffix("/api/v3").unwrap_or(path);
+    let port = parsed.port().map_or_default(|port| format!(":{port}"));
+    format!("{}://{host}{port}{path}", parsed.scheme())
 }
 
 /// The access token of `credentials`, minting or refreshing it when needed.

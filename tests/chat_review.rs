@@ -88,6 +88,67 @@ async fn f1_a_receiver_mounted_under_the_api_group_derives_its_prefixed_url(app:
     Ok(())
 }
 
+// 2: a self-hosted forge's OAuth refresh never posts its secrets to the public host.
+#[laravel::test(app = common::create)]
+async fn f2_a_self_hosted_forge_derives_its_own_oauth_token_url(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mut config = GitConfig::current();
+    for (provider, url) in [
+        (ProviderName::Gitlab, "https://git.acme.test"),
+        (ProviderName::Github, "https://ghe.acme.test/api/v3"),
+    ] {
+        let settings = config.provider_mut(provider);
+        settings.url = Some(url.to_owned());
+        settings.oauth_client_id = Some("client".to_owned());
+        settings.oauth_client_secret = Some(package_toolkit_for_rust_laravel::config::Secret::new("secret"));
+    }
+    let gitlab = OauthToken::for_provider_in(&config, ProviderName::Gitlab, "a", "r")?;
+    assert_eq!(gitlab.token_url, "https://git.acme.test/oauth/token");
+    let github = OauthToken::for_provider_in(&config, ProviderName::Github, "a", "r")?;
+    assert_eq!(github.token_url, "https://ghe.acme.test/login/oauth/access_token");
+
+    config.gitlab.oauth_token_url = Some("https://sso.acme.test/token".to_owned());
+    let explicit = OauthToken::for_provider_in(&config, ProviderName::Gitlab, "a", "r")?;
+    assert_eq!(explicit.token_url, "https://sso.acme.test/token");
+    Ok(())
+}
+
+fn self_hosted_gitlab() -> Application {
+    common::create_with(&[
+        ("GITLAB_API_URL", "https://git.acme.test"),
+        ("GITLAB_OAUTH_CLIENT_ID", "client"),
+        ("GITLAB_OAUTH_CLIENT_SECRET", "secret"),
+    ])
+}
+
+#[laravel::test(app = self_hosted_gitlab)]
+async fn f2_the_env_configured_self_hosted_token_url_is_on_that_host(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let token = OauthToken::for_provider(ProviderName::Gitlab, "a", "r")?;
+    assert_eq!(token.token_url, "https://git.acme.test/oauth/token");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn f2_the_public_forges_keep_their_token_urls(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let mut config = GitConfig::current();
+    for provider in [ProviderName::Github, ProviderName::Gitlab] {
+        let settings = config.provider_mut(provider);
+        settings.oauth_client_id = Some("client".to_owned());
+        settings.oauth_client_secret = Some(package_toolkit_for_rust_laravel::config::Secret::new("secret"));
+    }
+    assert_eq!(
+        OauthToken::for_provider_in(&config, ProviderName::Github, "a", "r")?.token_url,
+        "https://github.com/login/oauth/access_token"
+    );
+    assert_eq!(
+        OauthToken::for_provider_in(&config, ProviderName::Gitlab, "a", "r")?.token_url,
+        "https://gitlab.com/oauth/token"
+    );
+    Ok(())
+}
+
 // 5: a slash-only path refuses to mount instead of falling back to the default.
 #[test]
 fn f5_a_slash_only_path_refuses_to_mount() {

@@ -29,3 +29,8 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
   the doc example mounts it with `routing.routes` (`routing.api` adds `/api`). `webhooks::routes`
   refuses a slash-only `GIT_WEBHOOKS_PATH` instead of mounting the default path. Rust-only: the PHP
   twin has no host-mounted receiver.
+- The OAuth token endpoint now defaults to the configured forge's web host (GitLab
+  `{web}/oauth/token`, GitHub Enterprise `{web}/login/oauth/access_token`), so a self-hosted
+  forge's refresh no longer posts its client secret and refresh token to gitlab.com or github.com.
+  `ProviderSettings::oauth_token_url` stays `None` unless `{P}_OAUTH_TOKEN_URL` sets it, and
+  `ProviderSettings::resolved_oauth_token_url` gives the endpoint. Same in the PHP twin.

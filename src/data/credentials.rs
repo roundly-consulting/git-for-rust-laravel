@@ -339,7 +339,9 @@ impl OauthToken {
         let client_id = filled(settings.oauth_client_id.as_deref()).ok_or_else(|| missing("client_id"))?;
         let client_secret = filled(settings.oauth_client_secret.as_ref().map(Secret::expose))
             .ok_or_else(|| missing("client_secret"))?;
-        let token_url = filled(settings.oauth_token_url.as_deref()).ok_or_else(|| missing("token_url"))?;
+        let token_url = settings
+            .resolved_oauth_token_url(provider)
+            .ok_or_else(|| missing("token_url"))?;
         Ok(Self::new(
             access_token,
             refresh_token,

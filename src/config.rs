@@ -155,7 +155,8 @@ pub struct ProviderSettings {
     pub oauth_client_id: Option<String>,
     /// The OAuth client secret (`{P}_OAUTH_CLIENT_SECRET`).
     pub oauth_client_secret: Option<Secret>,
-    /// The OAuth token endpoint (`{P}_OAUTH_TOKEN_URL`).
+    /// The OAuth token endpoint (`{P}_OAUTH_TOKEN_URL`); `None`: on the forge's web host, derived
+    /// from `url` (see [`ProviderSettings::resolved_oauth_token_url`]).
     pub oauth_token_url: Option<String>,
 }
 
@@ -200,12 +201,29 @@ impl ProviderSettings {
             },
             oauth_client_id: None,
             oauth_client_secret: None,
-            oauth_token_url: match provider {
-                ProviderName::Github => Some("https://github.com/login/oauth/access_token".to_owned()),
-                ProviderName::Gitlab => Some("https://gitlab.com/oauth/token".to_owned()),
-                ProviderName::Bitbucket => None,
-            },
+            oauth_token_url: None,
         }
+    }
+
+    /// The OAuth token endpoint: `oauth_token_url` when set, else on the web host of `url` (or the
+    /// public forge): GitLab `{web}/oauth/token`, GitHub `{web}/login/oauth/access_token`.
+    /// Bitbucket has no default. Deriving it keeps a self-hosted forge's client secret and refresh
+    /// token off the public host.
+    pub fn resolved_oauth_token_url(&self, provider: ProviderName) -> Option<String> {
+        if let Some(url) = self.oauth_token_url.as_deref().filter(|url| !url.trim().is_empty()) {
+            return Some(url.to_owned());
+        }
+        let suffix = match provider {
+            ProviderName::Github => "login/oauth/access_token",
+            ProviderName::Gitlab => "oauth/token",
+            ProviderName::Bitbucket => return None,
+        };
+        let api = self
+            .url
+            .as_deref()
+            .filter(|url| !url.trim().is_empty())
+            .map_or_else(|| provider.api_base_url().to_owned(), |url| url.trim_end_matches('/').to_owned());
+        Some(format!("{}/{suffix}", crate::http::web_url_of(&api)))
     }
 
     /// `provider`'s settings from the environment, over its defaults.
@@ -267,7 +285,7 @@ impl ProviderSettings {
             app_permissions: defaults.app_permissions,
             oauth_client_id: text(&key("OAUTH_CLIENT_ID")),
             oauth_client_secret: secret(&key("OAUTH_CLIENT_SECRET")),
-            oauth_token_url: text(&key("OAUTH_TOKEN_URL")).or(defaults.oauth_token_url),
+            oauth_token_url: text(&key("OAUTH_TOKEN_URL")),
         }
     }
 }

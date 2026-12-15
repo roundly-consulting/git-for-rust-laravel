@@ -11,11 +11,28 @@ use serde_json::Value;
 pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 /// The PHP contract test's settings: its user agent, no tokens, no client-side rate limits.
-pub const QUIET: [(&str, &str); 4] = [
+/// Every credential is blanked (blank means "not set"), so a token exported in the developer's
+/// shell never reaches a test.
+pub const QUIET: [(&str, &str); 19] = [
     ("GIT_USER_AGENT", "GitContract/1.0"),
     ("GITHUB_RATELIMIT_ENABLED", "false"),
     ("GITLAB_RATELIMIT_ENABLED", "false"),
     ("BITBUCKET_RATELIMIT_ENABLED", "false"),
+    ("GITHUB_TOKEN", ""),
+    ("GITLAB_TOKEN", ""),
+    ("BITBUCKET_TOKEN", ""),
+    ("GITHUB_WEBHOOK_SECRET", ""),
+    ("GITLAB_WEBHOOK_SECRET", ""),
+    ("BITBUCKET_WEBHOOK_SECRET", ""),
+    ("GITHUB_APP_ID", ""),
+    ("GITHUB_APP_INSTALLATION_ID", ""),
+    ("GITHUB_APP_PRIVATE_KEY", ""),
+    ("GITHUB_OAUTH_CLIENT_ID", ""),
+    ("GITHUB_OAUTH_CLIENT_SECRET", ""),
+    ("GITLAB_OAUTH_CLIENT_ID", ""),
+    ("GITLAB_OAUTH_CLIENT_SECRET", ""),
+    ("BITBUCKET_OAUTH_CLIENT_ID", ""),
+    ("BITBUCKET_OAUTH_CLIENT_SECRET", ""),
 ];
 
 /// The package's test app builder, quiet.

@@ -44,3 +44,5 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
   `Webhooks::delete` takes it; `delete_webhook` checks ids as the drivers do; `create_tag` answers
   a commit sha (a full-sha ref, the seeded branch head, the seeded commit, or a stand-in) instead
   of the ref's name. Same in the PHP twin.
+- `resolved_oauth_token_url` treats the public forge's endpoint as unset, as the PHP twin does for
+  its published configs.

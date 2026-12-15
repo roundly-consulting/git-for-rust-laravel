@@ -107,6 +107,11 @@ async fn f2_a_self_hosted_forge_derives_its_own_oauth_token_url(app: Application
     let github = OauthToken::for_provider_in(&config, ProviderName::Github, "a", "r")?;
     assert_eq!(github.token_url, "https://ghe.acme.test/login/oauth/access_token");
 
+    // The public default, as the PHP twin's published config carries it, counts as unset.
+    config.gitlab.oauth_token_url = Some("https://gitlab.com/oauth/token".to_owned());
+    let public = OauthToken::for_provider_in(&config, ProviderName::Gitlab, "a", "r")?;
+    assert_eq!(public.token_url, "https://git.acme.test/oauth/token");
+
     config.gitlab.oauth_token_url = Some("https://sso.acme.test/token".to_owned());
     let explicit = OauthToken::for_provider_in(&config, ProviderName::Gitlab, "a", "r")?;
     assert_eq!(explicit.token_url, "https://sso.acme.test/token");

@@ -208,16 +208,19 @@ impl ProviderSettings {
     /// The OAuth token endpoint: `oauth_token_url` when set, else on the web host of `url` (or the
     /// public forge): GitLab `{web}/oauth/token`, GitHub `{web}/login/oauth/access_token`.
     /// Bitbucket has no default. Deriving it keeps a self-hosted forge's client secret and refresh
-    /// token off the public host.
+    /// token off the public host. The public forge's endpoint counts as unset, as in the PHP twin
+    /// (whose published configs still carry it).
     pub fn resolved_oauth_token_url(&self, provider: ProviderName) -> Option<String> {
-        if let Some(url) = self.oauth_token_url.as_deref().filter(|url| !url.trim().is_empty()) {
-            return Some(url.to_owned());
-        }
+        let configured = self.oauth_token_url.as_deref().filter(|url| !url.trim().is_empty());
         let suffix = match provider {
             ProviderName::Github => "login/oauth/access_token",
             ProviderName::Gitlab => "oauth/token",
-            ProviderName::Bitbucket => return None,
+            ProviderName::Bitbucket => return configured.map(str::to_owned),
         };
+        let public = format!("{}/{suffix}", crate::http::web_url_of(provider.api_base_url()));
+        if let Some(url) = configured.filter(|url| *url != public) {
+            return Some(url.to_owned());
+        }
         let api = self
             .url
             .as_deref()

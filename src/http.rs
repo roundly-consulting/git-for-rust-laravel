@@ -386,7 +386,11 @@ impl Core {
     /// off between attempts, and the provider would refuse it as a revoked credential.
     async fn authorized(&self, pending: client::PendingRequest) -> Result<client::PendingRequest, GitError> {
         let token = self.access_token().await?;
-        Ok(if token.is_empty() { pending } else { pending.token(token) })
+        Ok(if token.is_empty() {
+            pending
+        } else {
+            pending.token(token)
+        })
     }
 
     fn timeout(&self) -> Duration {

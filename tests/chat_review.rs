@@ -59,7 +59,7 @@ async fn f1_a_host_mounted_receiver_derives_the_webhook_url(app: Application) ->
         .register(None, &["push"], None)
         .await?;
     assert_eq!(path_of(&hook.url), "/hooks/git/gitlab");
-    app.post(&path_of(&hook.url))
+    app.post(path_of(&hook.url))
         .header("X-Gitlab-Token", "s")
         .header("X-Gitlab-Event", "Push Hook")
         .body("{}")
@@ -79,7 +79,7 @@ async fn f1_a_receiver_mounted_under_the_api_group_derives_its_prefixed_url(app:
         .register(None, &["push"], None)
         .await?;
     assert_eq!(path_of(&hook.url), "/api/hooks/git/gitlab");
-    app.post(&path_of(&hook.url))
+    app.post(path_of(&hook.url))
         .header("X-Gitlab-Token", "s")
         .header("X-Gitlab-Event", "Push Hook")
         .body("{}")
@@ -89,6 +89,8 @@ async fn f1_a_receiver_mounted_under_the_api_group_derives_its_prefixed_url(app:
 }
 
 // 2: a self-hosted forge's OAuth refresh never posts its secrets to the public host.
+// The test app has to be running; nothing here awaits.
+#[allow(clippy::unused_async)]
 #[laravel::test(app = common::create)]
 async fn f2_a_self_hosted_forge_derives_its_own_oauth_token_url(app: Application) -> laravel::Result<()> {
     let _ = &app;
@@ -126,6 +128,8 @@ fn self_hosted_gitlab() -> Application {
     ])
 }
 
+// The test app has to be running; nothing here awaits.
+#[allow(clippy::unused_async)]
 #[laravel::test(app = self_hosted_gitlab)]
 async fn f2_the_env_configured_self_hosted_token_url_is_on_that_host(app: Application) -> laravel::Result<()> {
     let _ = &app;
@@ -134,6 +138,8 @@ async fn f2_the_env_configured_self_hosted_token_url_is_on_that_host(app: Applic
     Ok(())
 }
 
+// The test app has to be running; nothing here awaits.
+#[allow(clippy::unused_async)]
 #[laravel::test(app = common::create)]
 async fn f2_the_public_forges_keep_their_token_urls(app: Application) -> laravel::Result<()> {
     let _ = &app;
@@ -168,7 +174,9 @@ async fn f3_a_token_that_expires_during_the_backoff_is_renewed(app: Application)
         )
         .with(
             "gitlab.com/*",
-            client::sequence().push(500).push(client::response().json(json!({"Rust": 1}))),
+            client::sequence()
+                .push(500)
+                .push(client::response().json(json!({"Rust": 1}))),
         )
         .prevent_stray_requests();
     let expires = laravel::now()
@@ -323,6 +331,8 @@ async fn f7_a_fake_tag_resolves_its_ref_to_a_sha(app: Application) -> laravel::R
 }
 
 // 8: the developer's own forge credentials never reach the test app.
+// The test app has to be running; nothing here awaits.
+#[allow(clippy::unused_async)]
 #[laravel::test(app = common::create)]
 async fn f8_the_test_app_has_no_credentials_from_the_shell(app: Application) -> laravel::Result<()> {
     let _ = &app;

@@ -592,7 +592,9 @@ fn same_events(existing: &[String], wanted: &[String]) -> bool {
 /// path when the provider mounts it.
 fn derived_url(config: &GitConfig, provider: ProviderName) -> Result<String, GitError> {
     let cannot = || {
-        GitError::invalid_argument("Cannot derive the webhook URL: enable [git.webhooks.enabled] or pass an explicit $url.")
+        GitError::invalid_argument(
+            "Cannot derive the webhook URL: enable [git.webhooks.enabled] or pass an explicit $url.",
+        )
     };
     if Context::current().is_none() {
         return Err(cannot());

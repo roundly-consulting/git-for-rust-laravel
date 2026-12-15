@@ -221,11 +221,10 @@ impl ProviderSettings {
         if let Some(url) = configured.filter(|url| *url != public) {
             return Some(url.to_owned());
         }
-        let api = self
-            .url
-            .as_deref()
-            .filter(|url| !url.trim().is_empty())
-            .map_or_else(|| provider.api_base_url().to_owned(), |url| url.trim_end_matches('/').to_owned());
+        let api = self.url.as_deref().filter(|url| !url.trim().is_empty()).map_or_else(
+            || provider.api_base_url().to_owned(),
+            |url| url.trim_end_matches('/').to_owned(),
+        );
         Some(format!("{}/{suffix}", crate::http::web_url_of(&api)))
     }
 

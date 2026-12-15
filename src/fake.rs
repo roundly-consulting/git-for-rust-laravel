@@ -41,6 +41,11 @@ use crate::query::{
 use crate::support::{is_digits, now, parse_time, rawurlencode, urlencode};
 use crate::{GitApi, GitConfig, GitManager};
 
+/// The sha a fake tag points at when nothing seeded tells it the ref's commit.
+const FAKE_SHA: &str = "0000000000000000000000000000000000000fa4";
+/// A fake Bitbucket webhook id: Bitbucket's `{uuid}` shape.
+const FAKE_BITBUCKET_WEBHOOK_ID: &str = "{00000000-0000-4000-8000-000000000fa4}";
+
 /// One argument of a recorded call, as the provider method took it.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(missing_docs)]
@@ -1415,10 +1420,24 @@ impl Provider for ProviderFake {
         self.ensure_supported(Feature::CreateTag)?;
         self.guard_authenticated()?;
         self.record("createTag", vec![path.into(), Argument::NewTag(data.clone())]);
+        // The real drivers answer with the commit the ref points at: a full sha as it is, else the
+        // seeded head of that branch, the seeded commit, or a stand-in sha.
+        let sha = if data.r#ref.len() == 40 && data.r#ref.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            data.r#ref.clone()
+        } else {
+            self.read(|seeds| {
+                seeds
+                    .branch
+                    .get(&data.r#ref)
+                    .map(|branch| branch.sha.clone())
+                    .or_else(|| seeds.commit.as_ref().map(|commit| commit.sha.clone()))
+            })
+            .unwrap_or_else(|| FAKE_SHA.to_owned())
+        };
         Ok(Tag {
             provider: self.name,
             name: data.name,
-            sha: Some(data.r#ref),
+            sha: Some(sha),
             url: None,
             raw: serde_json::Value::Null,
         })
@@ -1434,7 +1453,12 @@ impl Provider for ProviderFake {
             .read(|seeds| seeds.created_webhook.clone())
             .unwrap_or_else(|| Webhook {
                 provider: self.name,
-                id: "fake".to_owned(),
+                // An id of the provider's shape, so `Webhooks::delete` takes it as the drivers' do.
+                id: if self.name == ProviderName::Bitbucket {
+                    FAKE_BITBUCKET_WEBHOOK_ID.to_owned()
+                } else {
+                    "1".to_owned()
+                },
                 url: data.url,
                 events: data.events,
                 active: data.active,
@@ -1444,6 +1468,7 @@ impl Provider for ProviderFake {
 
     async fn delete_webhook(&self, path: &str, id: &str) -> Result<(), GitError> {
         self.ensure_supported(Feature::DeleteWebhook)?;
+        crate::support::path_guard::webhook_id(self.name, id)?;
         self.guard_authenticated()?;
         self.record("deleteWebhook", vec![path.into(), id.into()]);
         Ok(())

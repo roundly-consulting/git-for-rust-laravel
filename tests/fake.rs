@@ -354,8 +354,8 @@ async fn every_write_answers_from_its_input(app: Application) -> laravel::Result
             .create_tag(path, NewTag::new("v1", "main")?)
             .await?
             .sha
-            .as_deref(),
-        Some("main")
+            .map(|sha| sha.len()),
+        Some(40)
     );
     let hook = github
         .create_webhook(path, NewWebhook::new("https://example.com/h")?.events(["push"]))

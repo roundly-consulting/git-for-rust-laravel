@@ -40,3 +40,7 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
 - An OAuth refresh now runs to the end in its own task when its caller is cancelled, so a rotated
   refresh token is still cached and announced with `OauthTokenRefreshed`, and the refresh lock is
   released. Rust-only: a PHP request isn't cancelled midway.
+- `GitFake`: created webhooks get an id of the provider's shape (`1`, Bitbucket's `{uuid}`), so
+  `Webhooks::delete` takes it; `delete_webhook` checks ids as the drivers do; `create_tag` answers
+  a commit sha (a full-sha ref, the seeded branch head, the seeded commit, or a stand-in) instead
+  of the ref's name. Same in the PHP twin.

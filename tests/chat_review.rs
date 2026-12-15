@@ -269,6 +269,54 @@ fn f5_a_slash_only_path_refuses_to_mount() {
     assert!(message.contains("[git.webhooks.path]"), "{message}");
 }
 
+// 6: fake webhook ids have the provider's shape, and the fake checks ids like the drivers.
+#[laravel::test(app = common::create)]
+async fn f6_a_fake_webhook_can_be_deleted_by_its_id(app: Application) -> laravel::Result<()> {
+    let fake = swapped(&app);
+    for (name, event) in [
+        (ProviderName::Github, "push"),
+        (ProviderName::Gitlab, "push"),
+        (ProviderName::Bitbucket, "repo:push"),
+    ] {
+        let provider = git().await?.provider(name, Some(Credentials::token("t")))?;
+        let webhooks = provider.repo("o/r")?.webhooks();
+        let hook = webhooks.register(Some("https://example.com/h"), &[event], None).await?;
+        webhooks.delete(&hook.id).await?;
+        let refused = fake.fake_for(name).delete_webhook("o/r", "abc").await;
+        assert!(refused.is_err(), "{name:?} accepted the webhook id `abc`");
+    }
+    Ok(())
+}
+
+// 7: a fake tag points at a commit sha, never at the ref's name.
+#[laravel::test(app = common::create)]
+async fn f7_a_fake_tag_resolves_its_ref_to_a_sha(app: Application) -> laravel::Result<()> {
+    let fake = swapped(&app);
+    let github = fake.fake_for(ProviderName::Github);
+    github.authenticate(Credentials::token("t"))?;
+    let tag = github.create_tag("o/r", NewTag::new("v1", "main")?).await?;
+    let sha = tag.sha.unwrap_or_default();
+    assert!(
+        sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "{sha}"
+    );
+
+    let head = "a".repeat(40);
+    github.seed_branch(Branch {
+        provider: ProviderName::Github,
+        name: "main".to_owned(),
+        sha: head.clone(),
+        raw: Value::Null,
+    });
+    let tag = github.create_tag("o/r", NewTag::new("v2", "main")?).await?;
+    assert_eq!(tag.sha.as_deref(), Some(head.as_str()));
+
+    let full = "b".repeat(40);
+    let tag = github.create_tag("o/r", NewTag::new("v3", full.clone())?).await?;
+    assert_eq!(tag.sha.as_deref(), Some(full.as_str()));
+    Ok(())
+}
+
 // 8: the developer's own forge credentials never reach the test app.
 #[laravel::test(app = common::create)]
 async fn f8_the_test_app_has_no_credentials_from_the_shell(app: Application) -> laravel::Result<()> {

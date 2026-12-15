@@ -149,6 +149,46 @@ async fn f2_the_public_forges_keep_their_token_urls(app: Application) -> laravel
     Ok(())
 }
 
+// 3: the bearer token is read per attempt, after the wait, so one that expired meanwhile is renewed.
+fn retrying_gitlab() -> Application {
+    common::create_with(&[("GITLAB_RETRY_TIMES", "2"), ("GITLAB_RETRY_BACKOFF", "600")])
+}
+
+#[laravel::test(app = retrying_gitlab)]
+async fn f3_a_token_that_expires_during_the_backoff_is_renewed(app: Application) -> laravel::Result<()> {
+    let http = client::fake()
+        .with(
+            "oauth.test/*",
+            json!({"access_token": "fresh", "expires_in": 3600, "refresh_token": "r2"}),
+        )
+        .with(
+            "gitlab.com/*",
+            client::sequence().push(500).push(client::response().json(json!({"Rust": 1}))),
+        )
+        .prevent_stray_requests();
+    let expires = laravel::now()
+        .checked_add(61.seconds())
+        .unwrap_or_else(|error| panic!("{error}"));
+    let credentials = Credentials::OauthToken(
+        OauthToken::new("old", "r1", "client", "secret", "https://oauth.test/token").expires_at(expires),
+    );
+    let gitlab = git().await?.gitlab(Some(credentials))?;
+    let repo = gitlab.repo("g/p")?;
+    let (languages, ()) = tokio::join!(repo.languages(), async {
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        app.travel(120.seconds());
+    });
+    languages?;
+    let tokens: Vec<String> = http
+        .sent()
+        .iter()
+        .filter(|request: &&Request| request.url().contains("gitlab.com"))
+        .map(|request| request.header("Authorization").unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(tokens, vec!["Bearer old".to_owned(), "Bearer fresh".to_owned()]);
+    Ok(())
+}
+
 // 5: a slash-only path refuses to mount instead of falling back to the default.
 #[test]
 fn f5_a_slash_only_path_refuses_to_mount() {

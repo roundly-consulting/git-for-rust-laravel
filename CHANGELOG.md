@@ -34,3 +34,6 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
   forge's refresh no longer posts its client secret and refresh token to gitlab.com or github.com.
   `ProviderSettings::oauth_token_url` stays `None` unless `{P}_OAUTH_TOKEN_URL` sets it, and
   `ProviderSettings::resolved_oauth_token_url` gives the endpoint. Same in the PHP twin.
+- The bearer token is now read for each attempt, after any rate-limit wait or retry backoff
+  (batches too), so a cached installation or OAuth token that expires meanwhile is renewed instead
+  of coming back as a 401 "reconnect required". Same in the PHP twin.

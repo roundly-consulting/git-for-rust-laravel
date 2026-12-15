@@ -356,14 +356,9 @@ impl Core {
         outcome
     }
 
-    /// The request every call starts from: JSON in and out, the user agent, the API version,
-    /// and the bearer token when there is one.
-    async fn request(
-        &self,
-        method: Method,
-        url: &str,
-        headers: &[(&str, String)],
-    ) -> Result<client::PendingRequest, GitError> {
+    /// The request every call starts from: JSON in and out, the user agent and the API version.
+    /// The bearer token goes on per attempt (see [`Core::attempts`]).
+    fn request(&self, method: Method, url: &str, headers: &[(&str, String)]) -> client::PendingRequest {
         let settings = self.settings();
         let full = if url.starts_with("http://") || url.starts_with("https://") {
             url.to_owned()
@@ -383,24 +378,29 @@ impl Core {
         for (name, value) in headers {
             pending = pending.header(name, value.as_str());
         }
+        pending
+    }
+
+    /// `pending` with the bearer token, when there is one. Read right before each send: a cached
+    /// installation or OAuth token can expire while a call waits for the rate limiter or backs
+    /// off between attempts, and the provider would refuse it as a revoked credential.
+    async fn authorized(&self, pending: client::PendingRequest) -> Result<client::PendingRequest, GitError> {
         let token = self.access_token().await?;
-        if !token.is_empty() {
-            pending = pending.token(token);
-        }
-        Ok(pending)
+        Ok(if token.is_empty() { pending } else { pending.token(token) })
     }
 
     fn timeout(&self) -> Duration {
         Duration::from_secs(u64::try_from(i64::from(self.settings().timeout)).unwrap_or(10))
     }
 
-    /// Sends `build()` up to `attempts` times: again on a connection error, a 429 or a 5xx.
+    /// Sends `pending` up to `attempts` times: again on a connection error, a 429 or a 5xx. Each
+    /// attempt carries the token as it is then.
     async fn attempts(&self, attempts: u32, pending: client::PendingRequest) -> Result<Answer, GitError> {
         let backoff = Duration::from_millis(u64::try_from(i64::from(self.settings().retry_backoff)).unwrap_or(0));
         let attempts = attempts.max(1);
         let mut attempt = 1;
         loop {
-            let outcome = read(pending.clone(), self.timeout()).await;
+            let outcome = read(self.authorized(pending.clone()).await?, self.timeout()).await;
             let retryable = match &outcome {
                 Ok(answer) => answer.status == 429 || answer.status >= 500,
                 Err(GitError::Connection(_)) => true,
@@ -478,7 +478,7 @@ impl Core {
         } else {
             format!("{url}?{wire}")
         };
-        let pending = self.request(Method::GET, &target, &headers).await?;
+        let pending = self.request(Method::GET, &target, &headers);
         let started = Instant::now();
         let attempts = u32::try_from(i64::from(self.settings().retry_times)).unwrap_or(1);
         let answer = Box::pin(self.throttled(self.attempts(attempts, pending))).await?;
@@ -512,7 +512,7 @@ impl Core {
     }
 
     async fn send_unboxed(&self, method: Method, url: &str, payload: Option<Value>) -> Result<Answer, GitError> {
-        let mut pending = self.request(method.clone(), url, &[]).await?;
+        let mut pending = self.request(method.clone(), url, &[]);
         if let Some(payload) = payload.filter(|payload| !is_empty_payload(payload)) {
             // Byte-identical to the PHP twin's body (Guzzle's `json_encode`: `\/`, `\uXXXX`).
             pending = pending.body(crate::support::php_json(&payload), "application/json");
@@ -652,11 +652,16 @@ impl Core {
                 }
                 allowed.push((key.clone(), url.clone(), query.clone()));
             }
+            // A credential that can't give a token fails the whole batch, before anything is
+            // sent; each request then reads the token again as it goes out.
+            if !allowed.is_empty() {
+                self.access_token().await?;
+            }
             let mut requests = Vec::with_capacity(allowed.len());
             for (key, url, query) in allowed {
                 let wire = query.form();
                 let target = if wire.is_empty() { url } else { format!("{url}?{wire}") };
-                requests.push((key, self.request(Method::GET, &target, &[]).await?));
+                requests.push((key, self.request(Method::GET, &target, &[])));
             }
             let answers = futures_util::stream::iter(
                 requests

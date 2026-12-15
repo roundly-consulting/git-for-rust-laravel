@@ -37,3 +37,6 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
 - The bearer token is now read for each attempt, after any rate-limit wait or retry backoff
   (batches too), so a cached installation or OAuth token that expires meanwhile is renewed instead
   of coming back as a 401 "reconnect required". Same in the PHP twin.
+- An OAuth refresh now runs to the end in its own task when its caller is cancelled, so a rotated
+  refresh token is still cached and announced with `OauthTokenRefreshed`, and the refresh lock is
+  released. Rust-only: a PHP request isn't cancelled midway.

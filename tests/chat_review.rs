@@ -189,6 +189,63 @@ async fn f3_a_token_that_expires_during_the_backoff_is_renewed(app: Application)
     Ok(())
 }
 
+// 4: a caller that gives up mid-refresh doesn't lose the rotated refresh token.
+#[laravel::test(app = common::create)]
+async fn f4_a_cancelled_caller_still_stores_the_rotated_token(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let events = event::fake().only::<OauthTokenRefreshed>();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    let server = tokio::spawn(async move {
+        let Ok((mut socket, _)) = listener.accept().await else {
+            return;
+        };
+        let mut buffer = vec![0_u8; 4096];
+        let _ = socket.read(&mut buffer).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let body = r#"{"access_token":"fresh","expires_in":3600,"refresh_token":"rotated"}"#;
+        let answer = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let _ = socket.write_all(answer.as_bytes()).await;
+        let _ = socket.shutdown().await;
+    });
+    let credentials = Credentials::OauthToken(OauthToken::new(
+        "",
+        "refresh-1",
+        "client",
+        "secret",
+        format!("http://127.0.0.1:{port}/token"),
+    ));
+    let gitlab = git().await?.gitlab(Some(credentials))?;
+    let repo = gitlab.repo("g/p")?;
+    let cancelled = tokio::time::timeout(Duration::from_millis(100), repo.languages()).await;
+    assert!(cancelled.is_err(), "the caller should have been cut off");
+    let _ = tokio::time::timeout(Duration::from_secs(5), server).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    events.assert_dispatched::<OauthTokenRefreshed>();
+
+    let http = client::fake()
+        .with("gitlab.com/*", json!({"Rust": 1}))
+        .prevent_stray_requests();
+    repo.languages().await?;
+    let sent: Vec<String> = http
+        .sent()
+        .iter()
+        .map(|request: &Request| {
+            format!(
+                "{} {}",
+                request.url(),
+                request.header("Authorization").unwrap_or_default()
+            )
+        })
+        .collect();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].ends_with("Bearer fresh"), "{sent:?}");
+    Ok(())
+}
+
 // 5: a slash-only path refuses to mount instead of falling back to the default.
 #[test]
 fn f5_a_slash_only_path_refuses_to_mount() {

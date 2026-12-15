@@ -204,19 +204,36 @@ impl TokenManager {
         {
             return Ok(credentials.access_token.expose().to_owned());
         }
+        // The refresh runs in its own task, awaited here: a caller that gives up (a timeout, a
+        // dropped request) can't stop it between the provider rotating the refresh token and the
+        // cache write and `OauthTokenRefreshed` that keep the new one, nor leave the lock held.
+        let manager = Self {
+            config: Arc::clone(&self.config),
+        };
+        let credentials = credentials.clone();
+        let refresh = async move { manager.locked_refresh(&credentials, &key).await };
+        let task = if Context::current().is_some() {
+            laravel::task::spawn(refresh)
+        } else {
+            tokio::spawn(refresh)
+        };
+        task.await.map_err(GitError::framework)?
+    }
+
+    async fn locked_refresh(&self, credentials: &OauthToken, key: &str) -> Result<String, GitError> {
         if Context::current().is_none() {
-            return self.refresh_unless_refreshed(credentials, &key).await;
+            return self.refresh_unless_refreshed(credentials, key).await;
         }
         let store = cache_store(&self.config)?;
         let lock = store.lock(&format!("{key}:refresh"), LOCK_TTL);
         match lock.block(LOCK_WAIT).await {
             Ok(()) => {
-                let outcome = self.refresh_unless_refreshed(credentials, &key).await;
+                let outcome = self.refresh_unless_refreshed(credentials, key).await;
                 let _ = lock.release().await;
                 outcome
             }
             // Waited too long (or the store can't lock): refresh anyway, as PHP does.
-            Err(_) => self.refresh_unless_refreshed(credentials, &key).await,
+            Err(_) => self.refresh_unless_refreshed(credentials, key).await,
         }
     }
 

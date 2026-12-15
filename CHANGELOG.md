@@ -22,3 +22,10 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
 - `GitFake` with seeded providers and `assert_*` methods.
 - Byte-identical wire format with the PHP twin, pinned by its contract goldens.
 
+### Fixed
+
+- `Webhooks::register` and `git:webhook` without a URL now find a receiver the host mounted with
+  `webhooks::routes` (with any prefix, `GIT_WEBHOOKS_ENABLED=false`) instead of always failing, and
+  the doc example mounts it with `routing.routes` (`routing.api` adds `/api`). `webhooks::routes`
+  refuses a slash-only `GIT_WEBHOOKS_PATH` instead of mounting the default path. Rust-only: the PHP
+  twin has no host-mounted receiver.

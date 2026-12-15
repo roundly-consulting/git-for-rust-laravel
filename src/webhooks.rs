@@ -447,11 +447,22 @@ pub async fn receive(Params(provider): Params<String>, request: Request) -> lara
 /// ```ignore
 /// .with_routing(|routing, config| {
 ///     let git = config.section::<GitConfig>().clone();
-///     routing.api(move |route| git_for_rust_laravel::webhooks::routes(route, &git));
+///     routing.routes(move |route| git_for_rust_laravel::webhooks::routes(route, &git));
 /// })
 /// ```
+///
+/// `routing.routes` mounts it at the path as given; `routing.api` would add the `/api` prefix.
+/// Either way, [`Webhooks::register`] without a URL finds the receiver where it is mounted.
+///
+/// # Panics
+///
+/// When `GIT_WEBHOOKS_PATH` is slash-only: the receiver would sit at the site root, so the app
+/// refuses to start (the PHP twin throws while loading its routes).
 pub fn routes(route: &mut Router, config: &GitConfig) {
-    let path = config.webhook_path().unwrap_or_else(|_| "git/webhooks".to_owned());
+    let path = match config.webhook_path() {
+        Ok(path) => path,
+        Err(error) => panic!("{error}"),
+    };
     route.post(&format!("/{path}/{{provider}}"), receive);
 }
 
@@ -576,11 +587,21 @@ fn same_events(existing: &[String], wanted: &[String]) -> bool {
     existing == wanted
 }
 
+/// The receiver's URL: wherever its route is mounted (by the provider, or by the host through
+/// [`routes`], with any prefix), as the PHP twin's `route('git.webhooks')`; else the configured
+/// path when the provider mounts it.
 fn derived_url(config: &GitConfig, provider: ProviderName) -> Result<String, GitError> {
-    if !config.webhooks_enabled || Context::current().is_none() {
-        return Err(GitError::invalid_argument(
-            "Cannot derive the webhook URL: enable [git.webhooks.enabled] or pass an explicit $url.",
-        ));
+    let cannot = || {
+        GitError::invalid_argument("Cannot derive the webhook URL: enable [git.webhooks.enabled] or pass an explicit $url.")
+    };
+    if Context::current().is_none() {
+        return Err(cannot());
+    }
+    if let Ok(url) = laravel::url::route(receive, provider.key()) {
+        return Ok(url);
+    }
+    if !config.webhooks_enabled {
+        return Err(cannot());
     }
     Ok(laravel::url::to(&format!(
         "/{}/{}",

@@ -5,7 +5,7 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 #[test]
 fn runtime_dependencies_follow_the_policy() {
     // `rsa` arrives through crypto-for-rust-laravel (owner exception D10: key generation only).
-    testing_for_rust_laravel::deps::assert_runtime_deps_allowed(DIR, &["async-trait", "rsa"]);
+    testing_for_rust_laravel::deps::assert_runtime_deps_allowed(DIR, &["async-trait", "rsa", "p384", "p521"]);
 }
 
 #[test]

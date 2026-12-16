@@ -22,6 +22,10 @@ All notable changes to `git-for-rust-laravel` are documented in this file. The f
 - `GitFake` with seeded providers and `assert_*` methods.
 - Byte-identical wire format with the PHP twin, pinned by its contract goldens.
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`).
+
 ### Fixed
 
 - `Webhooks::register` and `git:webhook` without a URL now find a receiver the host mounted with

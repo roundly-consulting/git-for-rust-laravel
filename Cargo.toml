@@ -1,6 +1,6 @@
 [package]
 name = "git-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "One API for GitHub, GitLab and Bitbucket on Laravel Rust: repositories, pull requests, workflows, GitHub Apps, OAuth, webhooks and a seedable fake."
@@ -25,11 +25,11 @@ mysql = ["laravel-rust/database-mysql", "package-toolkit-for-rust-laravel/mysql"
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1" }
-crypto-for-rust-laravel = { version = "0.1" }
-http-client-rate-limits-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+enums-for-rust-laravel = { version = "0.2" }
+crypto-for-rust-laravel = { version = "0.2" }
+http-client-rate-limits-for-rust-laravel = { version = "0.2" }
 futures-util = "0.3"
 http = "1"
 percent-encoding = "2"
@@ -42,8 +42,8 @@ tracing = "0.1"
 url = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.2" }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 
 [lints.rust]
